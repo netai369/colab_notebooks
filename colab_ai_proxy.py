@@ -7,6 +7,7 @@ downloads and reloads this file, so code changes belong here, not in the noteboo
 import json
 import threading
 import time
+import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -16,7 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from google.colab import ai
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 HOST = "127.0.0.1"
 PORT = 8000
@@ -275,3 +276,20 @@ def stop_server() -> None:
             _server_thread.join(timeout=5)
     _server = None
     _server_thread = None
+
+
+def diagnose(base_url: str = "") -> Dict[str, str]:
+    results: Dict[str, str] = {}
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/healthz", timeout=3) as resp:
+            results["local_server"] = f"ok (HTTP {resp.status})"
+    except Exception as exc:
+        results["local_server"] = f"ERROR: {exc}"
+    if base_url:
+        target = base_url.rstrip("/") + "/healthz"
+        try:
+            with urllib.request.urlopen(target, timeout=15) as resp:
+                results["base_url"] = f"ok (HTTP {resp.status})"
+        except Exception as exc:
+            results["base_url"] = f"ERROR: {type(exc).__name__}: {exc}"
+    return results
